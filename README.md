@@ -8,7 +8,7 @@ This script generates a fixed CPU load for a finite or indefinite time period, o
 
 You provide the desired CPU load and the CPU core(s) to load. The controller and the CPU monitor run in separate threads.
 
-**Supported platforms:** Linux, macOS, and Windows (Windows is less tested; `psutil` supports CPU affinity on all three).
+**Supported platforms:** Linux, macOS, and Windows, all tested in CI. The load is pinned to the chosen cores on Linux and Windows; macOS does not support CPU affinity.
 
 ## Theoretical insight
 
