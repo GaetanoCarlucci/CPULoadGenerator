@@ -7,7 +7,7 @@ title: CPU Load Generator
 
 Welcome to the CPU Load Generator project — a Python-based tool that generates a fixed CPU load for a finite or indefinite period on one or more CPU cores, using a **PI controller** (proportional–integral).
 
-![PI Regulator Block Diagram](https://gaetanocarlucci.altervista.org/wp-content/uploads/2024/07/pid-1.png)
+![PI Regulator Block Diagram](images/pi-regulator.png)
 
 ## Motivation
 
@@ -61,7 +61,7 @@ def generate_load(self, sleep_time):
 
 The figure below shows the controller maintaining 50% CPU load.
 
-![50% Target CPU Load](https://gaetanocarlucci.altervista.org/wp-content/uploads/2024/07/50-Target-Load.png)
+![50% Target CPU Load](images/50-target-load.png)
 
 **Supported platforms:** Linux, macOS, and Windows (see [README](https://github.com/GaetanoCarlucci/CPULoadGenerator#readme) for setup). Use `--plot` to show the load curve and save a PNG.
 
