@@ -1,7 +1,7 @@
 # Image to run the CPU load generator in a container (without --plot).
 # Build: docker build -t cpuloadgen .
 # Run:   docker run --rm cpuloadgen -c 0 -l 0.2 -d 10
-FROM python:3.13-slim
+FROM python:3.14-slim
 LABEL maintainer="GaetanoCarlucci <gaetano.carlucci@gmail.com>"
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

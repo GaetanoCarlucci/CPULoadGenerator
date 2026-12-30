@@ -25,7 +25,9 @@ def busy_workers(process, count):
     """Wait until `count` child processes are generating load."""
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
-        busy = [c for c in psutil.Process(process.pid).children() if sum(c.cpu_times()[:2]) > 0.3]
+        # recursive: since Python 3.14 workers on Linux are started by a fork server
+        children = psutil.Process(process.pid).children(recursive=True)
+        busy = [c for c in children if sum(c.cpu_times()[:2]) > 0.3]
         if len(busy) == count:
             return busy
         time.sleep(0.1)

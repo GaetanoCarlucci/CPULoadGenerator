@@ -4,7 +4,7 @@
 
 On every push and pull request to `master`, the [CI workflow](../.github/workflows/ci.yml) runs:
 
-- **Python 3.13** on Ubuntu, macOS and Windows (the signal tests are skipped on Windows)
+- **Python 3.14** on Ubuntu, macOS and Windows, plus 3.11 and 3.15 on Ubuntu (the signal tests are skipped on Windows)
 - After `pip install -r requirements-dev.txt`:
   - `python -m pytest` (command line, controller, signals and load accuracy)
   - `python tests/PID.py`
