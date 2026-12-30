@@ -68,7 +68,6 @@ class MonitorThread(Thread):
         # except AttributeError:
         #     p.cpu_affinity([self.cpu_core])
 
-        self.shutdown_flag.clear()
         while not self.shutdown_flag.is_set():
             self.sample = p.cpu_percent(self.sampling_interval)
             self.set_cpu_load(self.alpha * self.sample + (

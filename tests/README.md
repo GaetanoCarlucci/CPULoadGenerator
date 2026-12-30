@@ -5,11 +5,12 @@
 On every push and pull request to `master`, the [CI workflow](../.github/workflows/ci.yml) runs:
 
 - **Python 3.13** on Ubuntu
-- After `pip install -r requirements.txt`:
+- After `pip install -r requirements-dev.txt`:
+  - `python -m pytest` (command line, controller, signals and load accuracy)
   - `python tests/PID.py`
   - `python tests/feedForward.py`
 
-If both scripts complete without errors, the build passes. They produce data files and PNGs in the current working directory (repo root when run from CI).
+If the tests pass and both scripts complete without errors, the build passes. They produce data files and PNGs in the current working directory (repo root when run from CI).
 
 ## Scripts
 
@@ -25,7 +26,8 @@ If both scripts complete without errors, the build passes. They produce data fil
 From the **project root**:
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+python -m pytest
 python tests/PID.py
 python tests/feedForward.py
 ```

@@ -1,2 +1,1 @@
-matplotlib>=3.5,<5
-psutil>=5.9,<7
+psutil>=5.9,<8

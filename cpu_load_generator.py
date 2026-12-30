@@ -5,11 +5,13 @@
 #         Giuseppe Cofano
 # Python3 port: Manuel Olguín
 import argparse
-import itertools
+import importlib.util
 import multiprocessing
 import os
 import signal
 import sys
+import threading
+
 import psutil
 
 from utils.ClosedLoopActuator import ClosedLoopActuator, \
@@ -40,8 +42,16 @@ class ShutdownException(Exception):
     """Raised on SIGINT/SIGTERM to trigger graceful shutdown of load generation."""
 
 
-def __sig_handler(*args):
+def _sig_handler(*_args):
+    # One-shot: a second signal must not interrupt the cleanup
+    _set_signal_handlers(signal.SIG_IGN)
     raise ShutdownException()
+
+
+def _set_signal_handlers(handler):
+    """Install the same handler for SIGINT and SIGTERM."""
+    signal.signal(signal.SIGINT, handler)
+    signal.signal(signal.SIGTERM, handler)
 
 
 def load_core(target_core, target_load,
@@ -56,7 +66,7 @@ def load_core(target_core, target_load,
               f'until interrupted.')
 
     if sampling_interval <= 0:
-        raise ValueError('Negative sampling interval!')
+        raise ValueError('Sampling interval must be positive.')
     # Lock this process to the target core (no-op on macOS; load still applied)
     _set_cpu_affinity(target_core)
 
@@ -72,10 +82,8 @@ def load_core(target_core, target_load,
         actuator = ClosedLoopActuator(control, monitor,
                                       duration_seconds, target_core)
 
-    signal.signal(signal.SIGINT, __sig_handler)
-    signal.signal(signal.SIGTERM, __sig_handler)
-
     try:
+        _set_signal_handlers(_sig_handler)
         monitor.start()
         control.start()
 
@@ -86,31 +94,46 @@ def load_core(target_core, target_load,
 
     finally:
         # shutting down, so ignore any signals
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        _set_signal_handlers(signal.SIG_IGN)
 
         actuator.close()
 
         monitor.stop()
         control.stop()
 
-        monitor.join()
-        control.join()
+        for thread in (monitor, control):
+            if thread.is_alive():
+                thread.join()
 
 
-def _parse_args():
+def _pair_cores_and_loads(core, cpu_load):
+    """Return a list of (core, load) pairs, in the given order and without duplicates."""
+    if len(cpu_load) == 1:
+        cpu_load = cpu_load * len(core)
+    elif len(cpu_load) != len(core):
+        sys.exit('Number of cores and loads must match when specifying multiple loads.')
+
+    pairs = {}
+    for c, load in zip(core, cpu_load):
+        if pairs.setdefault(c, load) != load:
+            sys.exit(f'Core {c} was given two different loads: {pairs[c]} and {load}')
+    return list(pairs.items())
+
+
+def _parse_args(argv=None):
     """Parse command-line arguments. Exits on validation errors."""
     available = _available_cores()
     p = argparse.ArgumentParser(
         description='Generate a fixed CPU load on one or more cores (PI controller).'
     )
     p.add_argument(
-        '--core', '-c', type=int, nargs='*', default=available,
+        '--core', '-c', type=int, nargs='+', action='extend',
         metavar='N',
-        help=f'CPU core(s) to load (default: all: {available})'
+        help='CPU core(s) to load, as -c 0 1 or -c 0 -c 1 '
+             f'(default: all: {available})'
     )
     p.add_argument(
-        '--cpu_load', '-l', type=float, nargs='*', default=[0.2],
+        '--cpu_load', '-l', type=float, nargs='+', action='extend',
         metavar='L',
         help='Target load per core in [0, 1]; one value for all cores (default: 0.2)'
     )
@@ -120,13 +143,14 @@ def _parse_args():
     )
     p.add_argument(
         '--plot', '-p', action='store_true',
-        help='Plot CPU load and save a PNG (single core, fixed duration only)'
+        help='Plot CPU load and save a PNG (single core, fixed duration '
+             'only; requires matplotlib)'
     )
     p.add_argument(
         '--sampling_interval', '-s', type=float, default=0.1,
         help='PI controller sampling interval in seconds (default: 0.1)'
     )
-    args = p.parse_args()
+    args = p.parse_args(argv)
 
     core = args.core if args.core else available
     cpu_load = args.cpu_load if args.cpu_load else [0.2]
@@ -137,49 +161,83 @@ def _parse_args():
     for v in cpu_load:
         if not 0. <= v <= 1.:
             sys.exit(f'CPU load {v} out of range [0, 1]')
-    if args.sampling_interval < 0:
-        sys.exit(f'Sampling interval cannot be negative ({args.sampling_interval})')
+    if args.sampling_interval <= 0:
+        sys.exit(f'Sampling interval must be positive ({args.sampling_interval})')
     if args.plot and args.duration < 0:
         sys.exit('Plot option requires a fixed duration (use -d SECONDS).')
-    if len(cpu_load) > 1 and len(cpu_load) != len(core):
-        sys.exit('Number of cores and loads must match when specifying multiple loads.')
-
-    return core, cpu_load, args.duration, args.plot, args.sampling_interval
-
-
-def _main() -> None:
-    """Entry point: parse CLI, then run load on selected core(s)."""
-    core, cpu_load, duration, plot, sampling_interval = _parse_args()
-    if len(cpu_load) == 1:
-        cpu_load = itertools.repeat(cpu_load[0], len(core))
-
-    # filter out repeated core indexes
-    core = list(set(core))
+    pairs = _pair_cores_and_loads(core, cpu_load)
 
     # Plot only makes sense for a single core; ignore -p when running on multiple/all cores
-    if plot and len(core) > 1:
+    plot = args.plot
+    if plot and len(pairs) > 1:
         print('Plot disabled when using multiple cores (use -c 0 for single-core plot).')
         plot = False
+    if plot and importlib.util.find_spec('matplotlib') is None:
+        sys.exit('--plot requires matplotlib: pip install -r requirements-plot.txt')
+
+    return pairs, args.duration, plot, args.sampling_interval
+
+
+def _exit_with_parent():
+    """Terminate this worker as soon as the parent process dies, even if it was killed."""
+    multiprocessing.parent_process().join()
+    os._exit(1)
+
+
+def _worker(*args):
+    """Process entry point: load one core until done, stopped, or orphaned."""
+    threading.Thread(target=_exit_with_parent, daemon=True).start()
+    try:
+        load_core(*args)
+    except ShutdownException:
+        pass  # stopped before the load started
+
+
+def _run_workers(pairs, duration, sampling_interval):
+    """Run one process per core and stop them all on SIGINT/SIGTERM. Returns the exit code."""
+    workers = [
+        multiprocessing.Process(target=_worker, daemon=True,
+                                args=(core, load, duration, False, sampling_interval))
+        for core, load in pairs
+    ]
+    try:
+        _set_signal_handlers(_sig_handler)
+        for w in workers:
+            w.start()
+        # Poll, so that signals are handled on Windows too and a crash stops the run
+        while alive := [w for w in workers if w.is_alive()]:
+            if any(w.exitcode for w in workers):
+                break
+            alive[0].join(0.5)
+        return 1 if any(w.exitcode for w in workers) else 0
+
+    except ShutdownException:
+        return 0
+
+    finally:
+        _set_signal_handlers(signal.SIG_IGN)
+        started = [w for w in workers if w.pid is not None]
+        for w in started:
+            w.terminate()
+        for w in started:
+            w.join(5)
+            if w.is_alive():
+                w.kill()
+                w.join()
+
+
+def _main() -> int:
+    """Entry point: parse CLI, then run load on selected core(s)."""
+    pairs, duration, plot, sampling_interval = _parse_args()
 
     # Single core + plot: run in main process so the live plot window works
-    if len(core) == 1 and plot:
-        load_core(core[0], next(cpu_load), duration, plot, sampling_interval)
-        return
+    if plot:
+        core, load = pairs[0]
+        load_core(core, load, duration, plot, sampling_interval)
+        return 0
 
-    # disable signal handlers before spawning processes
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-    signal.signal(signal.SIGTERM, signal.SIG_IGN)
-
-    # spawn one process per core
-    with multiprocessing.Pool(len(core)) as pool:
-        pool.starmap(load_core, zip(
-            core,
-            cpu_load,
-            itertools.repeat(duration),
-            itertools.repeat(plot),
-            itertools.repeat(sampling_interval)
-        ))
+    return _run_workers(pairs, duration, sampling_interval)
 
 
 if __name__ == '__main__':
-    _main()
+    sys.exit(_main())

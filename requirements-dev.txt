@@ -1,0 +1,2 @@
+-r requirements-plot.txt
+pytest>=8,<10

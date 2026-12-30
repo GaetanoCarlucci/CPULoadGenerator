@@ -4,6 +4,15 @@
 from threading import Thread, Event, RLock
 import time
 
+# Actuation period in seconds, shared by the controller and the actuators:
+# the controller output (busy time) is only meaningful relative to it.
+ACTUATION_PERIOD = 0.05
+
+# Default PI gains, tuned with step-response tests (20% -> 80% -> 30%) at a
+# 0.1 s sampling interval on Linux and macOS.
+DEFAULT_KI = 0.1
+DEFAULT_KP = 0.02
+
 
 class ControllerThread(Thread):
     """
@@ -19,17 +28,16 @@ class ControllerThread(Thread):
 
         self.running = 1  # thread status
         self.sampling_interval = interval
-        self.period = 0.1  # actuation period  in seconds
+        self.period = ACTUATION_PERIOD
         self.sleepTime = 0.02  # this is controller output: determines the
         # sleep time to achieve the requested CPU load
         self.alpha = 0.2  # filter coefficient
         self.CT = 0.20  # target CPU load should be provided as input 
         self.cpu = 0  # current CPU load returned from the Monitor thread
         self.cpuPeriod = 0.03
-        if ki is None:
-            self.ki = 0.2  # integral constant of th PI regulator
-        if kp is None:
-            self.kp = 0.02  # proportional constant of th PI regulator
+        # integral and proportional constants of the PI regulator
+        self.ki = DEFAULT_KI if ki is None else ki
+        self.kp = DEFAULT_KP if kp is None else kp
         self.int_err = 0  # integral error
         self.last_ts = time.time()  # last sampled time
         self.err = 0
@@ -70,7 +78,6 @@ class ControllerThread(Thread):
             sleep_time = self.period - cpu_period
             return sleep_time
 
-        self.shutdown_flag.clear()
         while not self.shutdown_flag.is_set():
             # ControllerThread has to have the same sampling interval as
             # MonitorThread

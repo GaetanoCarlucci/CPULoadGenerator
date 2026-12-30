@@ -1,7 +1,8 @@
 # Authors: Gaetano Carlucci
 #         Giuseppe Cofano
 import time
-from utils.Plot import RealTimePlot
+
+from utils.Controller import ACTUATION_PERIOD
 
 
 class ClosedLoopActuator:
@@ -14,7 +15,7 @@ class ClosedLoopActuator:
         self.duration = duration
         self.target = target
         self.controller.set_cpu(self.monitor.get_cpu_load())
-        self.period = 0.05  # actuation period  in seconds
+        self.period = ACTUATION_PERIOD
         self.last_plot_time = time.time()
         self.start_time = time.time()
 
@@ -76,6 +77,9 @@ class PlottingClosedLoopActuator(ClosedLoopActuator):
         """Initialize like base and create a real-time plot for this run."""
         super(PlottingClosedLoopActuator,
               self).__init__(controller, monitor, duration, target)
+
+        # imported here so that matplotlib is only needed when plotting
+        from utils.Plot import RealTimePlot
 
         # target = core index; target load % from controller (no cpu_affinity: not supported on macOS)
         self.graph = RealTimePlot(self.duration, target, self.controller.get_cpu_target() * 100)

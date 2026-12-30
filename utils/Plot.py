@@ -2,6 +2,7 @@
 #         Giuseppe Cofano
 
 import multiprocessing
+import os
 import time
 
 import matplotlib
@@ -67,8 +68,5 @@ class RealTimePlot:
                    f'-CPU{self.cpu_idx}.png'
             # TODO: add option to change format
             plt.savefig(name, dpi=100)
-            # When using Agg (no window), inform user where the plot was saved
-            if multiprocessing.current_process().name != 'MainProcess':
-                import os
-                print(f'Plot saved to: {os.path.abspath(name)}')
+            print(f'Plot saved to: {os.path.abspath(name)}')
         plt.close()

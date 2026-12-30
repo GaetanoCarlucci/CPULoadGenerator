@@ -18,6 +18,8 @@ You provide the desired CPU load and the CPU core(s) to load. The controller and
 ## Dependencies
 
 - **Python 3.9+** (tested with 3.13)
+- `psutil` (required)
+- `matplotlib` (optional, only for `--plot`)
 
 ### Setup (Linux and macOS)
 
@@ -30,6 +32,8 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+To use `--plot`, install `matplotlib` too: `pip install -r requirements-plot.txt`.
+
 Run the script (e.g. 20% load on core 0 for 10 seconds):
 
 ```bash
@@ -38,7 +42,7 @@ python cpu_load_generator.py -l 0.2 -d 10 -c 0
 
 Or make the script executable and run: `chmod +x cpu_load_generator.py` then `./cpu_load_generator.py -l 0.2 -d 10 -c 0`.
 
-**System-wide install (Debian/Ubuntu):** `sudo apt install python3-matplotlib python3-psutil python3-click`
+**System-wide install (Debian/Ubuntu):** `sudo apt install python3-psutil` (add `python3-matplotlib` for `--plot`)
 
 **Platform notes:** On **macOS**, CPU affinity is not supported, so the load may be distributed across cores. Use **exactly one core** with `--plot` for the live plot window and PNG (e.g. `-c 0 -l 0.5 -d 20 --plot`); with multiple cores, `--plot` is ignored.
 
@@ -50,7 +54,9 @@ Or make the script executable and run: `chmod +x cpu_load_generator.py` then `./
 docker run --rm gaetano/cpuloadgen -c 0 -l 0.2 -d 10
 ```
 
-**Build locally:** `docker build -t cpuloadgen .`
+**Build locally** (uses the code in the current folder): `docker build -t cpuloadgen .`
+
+The image does not include `matplotlib`, so `--plot` is not available in the container. A Docker CPU limit (`--cpus`) caps the load that can be reached.
 
 ## Examples
 
@@ -63,26 +69,32 @@ docker run --rm gaetano/cpuloadgen -c 0 -l 0.2 -d 10
 2. **65% load on cores 0, 1 and 5, until interrupted (Ctrl-C):**
 
    ```bash
-   ./cpu_load_generator.py -l 0.65 -c 0 -c 1 -c 5
+   ./cpu_load_generator.py -l 0.65 -c 0 1 5
    ```
+
+   Repeating the option works too: `-c 0 -c 1 -c 5`.
 
 3. **55% load on core 0, 12% on core 3, until interrupted:**
 
    ```bash
-   ./cpu_load_generator.py -c 0 -c 3 -l 0.55 -l 0.12
+   ./cpu_load_generator.py -c 0 3 -l 0.55 0.12
    ```
 
-4. **12% load on cores 0 and 1 for 20.5 seconds, then plot the load:**
+   Loads are matched to cores in the order given.
+
+4. **12% load on core 0 for 20.5 seconds, with a plot saved as PNG:**
 
    ```bash
-   ./cpu_load_generator.py -l 0.12 -c 0 -c 1 -d 20.5 --plot
+   ./cpu_load_generator.py -l 0.12 -c 0 -d 20.5 --plot
    ```
 
 5. **Example graph of CPU load (50% target on core 0):**
 
-   ![Example - 50% load on CPU core 0](https://raw.githubusercontent.com/molguin92/CPULoadGenerator/python3_port_stable/50%25-Target-Load.png)
+   ![Example - 50% load on CPU core 0](50%25-Target-Load.png)
 
 ## Tests
+
+Automated tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
 
 Test and identification scripts live in `tests/` (see `tests/README.md`). Expected output from the PID script after CPU identification:
 

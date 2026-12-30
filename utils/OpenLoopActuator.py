@@ -3,7 +3,7 @@
 
 import time
 
-from utils.Plot import RealTimePlot
+from utils.Controller import ACTUATION_PERIOD
 
 
 class OpenLoopActuator:
@@ -15,9 +15,11 @@ class OpenLoopActuator:
         self.monitor = monitor
         self.duration = duration
         self.plot = plot
-        self.period = 0.05  # actuation period  in seconds
+        self.period = ACTUATION_PERIOD
         self.cpu_core = cpu_core
         if self.plot:
+            # imported here so that matplotlib is only needed when plotting
+            from utils.Plot import RealTimePlot
             self.graph = RealTimePlot(self.duration, cpu_core, 0)
 
     def set_sleep_time(self, sleep_time):

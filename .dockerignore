@@ -1,0 +1,6 @@
+# Only what the image needs
+*
+!requirements.txt
+!cpu_load_generator.py
+!utils/
+**/__pycache__

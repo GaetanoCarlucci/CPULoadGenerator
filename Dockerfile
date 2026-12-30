@@ -1,13 +1,18 @@
-# Image to run the CPU load generator in a container.
+# Image to run the CPU load generator in a container (without --plot).
 # Build: docker build -t cpuloadgen .
 # Run:   docker run --rm cpuloadgen -c 0 -l 0.2 -d 10
-FROM python:3.13
+FROM python:3.13-slim
 LABEL maintainer="GaetanoCarlucci <gaetano.carlucci@gmail.com>"
 
-RUN apt-get update -q && apt-get install git && apt-get clean
-RUN cd / && git clone https://github.com/GaetanoCarlucci/CPULoadGenerator.git /CPULoadGenerator
-RUN pip install -r /CPULoadGenerator/requirements.txt
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
 
-WORKDIR /CPULoadGenerator
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY cpu_load_generator.py .
+COPY utils/ utils/
+
+USER nobody
 ENTRYPOINT ["python", "cpu_load_generator.py"]
 CMD ["--help"]
