@@ -10,7 +10,18 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        # bash stops at the first failing command on every OS (PowerShell does not)
+        shell: bash
+    env:
+      MPLBACKEND: Agg
 
     steps:
       - name: Check out the repository

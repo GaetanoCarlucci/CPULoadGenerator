@@ -73,7 +73,6 @@ def test_signal_to_parent_stops_everything(sig):
     assert not any(w.is_running() for w in workers)
 
 
-@posix_only
 def test_workers_exit_when_parent_is_killed():
     process = start('-c', '0', '1', '-l', '0.3')
     workers = busy_workers(process, 2)
