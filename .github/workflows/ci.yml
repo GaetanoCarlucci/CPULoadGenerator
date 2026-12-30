@@ -44,5 +44,5 @@ jobs:
       - name: Run tests
         run: |
           python -m pytest -v
-          python tests/PID.py
-          python tests/feedForward.py
+          python tests/pid.py
+          python tests/feed_forward.py

@@ -8,9 +8,9 @@ import time
 import psutil
 import pytest
 
-from utils.ClosedLoopActuator import ClosedLoopActuator
-from utils.Controller import ControllerThread
-from utils.Monitor import MonitorThread
+from utils.closed_loop_actuator import ClosedLoopActuator
+from utils.controller import ControllerThread
+from utils.monitor import MonitorThread
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 posix_only = pytest.mark.skipif(os.name != 'posix', reason='POSIX signals')

@@ -45,15 +45,14 @@ Calculates a control signal (sleep time) to modulate load. If the error is posit
 
 ## Actuator
 
-The actuator applies the controller output by alternating CPU-bound work and sleep. Less sleep ⇒ higher load.
+The actuator applies the controller output by alternating CPU-bound work and sleep. Less sleep ⇒ higher load. The load is set by the clock: the operation itself only keeps the CPU busy.
 
 ```python
-def generate_load(self, sleep_time):
-    interval = time.time() + self.period - sleep_time
-    while time.time() < interval:
-        pr = 213123
-        _ = pr * pr
-        pr += 1
+def generate_load(period, sleep_time):
+    busy_until = time.perf_counter() + period - sleep_time
+    value = 213123
+    while time.perf_counter() < busy_until:
+        _ = value * value
     time.sleep(sleep_time)
 ```
 

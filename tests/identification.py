@@ -11,18 +11,18 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)) + '/..')
 
-from utils.Monitor import MonitorThread
-from utils.OpenLoopActuator import OpenLoopActuator
+from utils.monitor import MonitorThread
+from utils.open_loop_actuator import OpenLoopActuator
 
 period = 0.05 
 
 def cpu_model(cpu_target):
     cpu_time = cpu_target * period
-    sleepTime = period - cpu_time
-    return sleepTime
+    sleep_time = period - cpu_time
+    return sleep_time
  
 if __name__ == "__main__":
-    cpuSequence = [0.1, 0.8, 0.30, 0.70, 0.40, 0.10, 0.20, 0.60, 0.20, 0.70]
+    cpu_sequence = [0.1, 0.8, 0.30, 0.70, 0.40, 0.10, 0.20, 0.60, 0.20, 0.70]
     ######################################################
     #             IDENTIFICATION TEST                    #
     ######################################################
@@ -32,16 +32,16 @@ if __name__ == "__main__":
     dynamics_plot_online = 0
     if testing == 1:
     
-        sleepTimeTest = [ cpu_model(x) for x in cpuSequence]
+        sleep_time_test = [ cpu_model(x) for x in cpu_sequence]
 
         data = {"x":[], "y":[]}
-        for sleepTime in sleepTimeTest:
+        for sleep_time in sleep_time_test:
             monitor = MonitorThread(0, 0.1)
-            monitor.set_sleep_time_target(sleepTime)
+            monitor.set_sleep_time_target(sleep_time)
             monitor.start()
 
             actuator = OpenLoopActuator(monitor, 10, 0, dynamics_plot_online)
-            actuator.set_sleep_time(sleepTime)
+            actuator.set_sleep_time(sleep_time)
             actuator.run()
 
             monitor.stop()
@@ -49,7 +49,7 @@ if __name__ == "__main__":
             actuator.close()
             monitor.join()
 
-            data['x'].append(sleepTime)
+            data['x'].append(sleep_time)
             data['y'].append(sum(dynamics['cpu']) / float(len(dynamics['cpu'])))
 
             if not dynamics_plot_online:
@@ -57,9 +57,9 @@ if __name__ == "__main__":
                 plt.plot(dynamics['time'], dynamics['cpu'])
                 plt.ylabel('CPU Load (%)')
                 plt.xlabel('Time [ms]')
-                plt.title('Dynamics_sleep_time_%fs.png' % (sleepTime))
+                plt.title('Dynamics_sleep_time_%fs.png' % (sleep_time))
                 plt.grid(True)
-                plt.savefig('Dynamics_sleep_time_%fs.png' % (sleepTime),dpi=100)
+                plt.savefig('Dynamics_sleep_time_%fs.png' % (sleep_time),dpi=100)
                 plt.close()
         
         with open('scatter_plot_data', 'w') as outfile:
@@ -77,7 +77,7 @@ if __name__ == "__main__":
     plt.savefig("Scatter_plot2.png",dpi=100)
     plt.show()
 
-    cpu_time = [ (period*x) for x in cpuSequence]
+    cpu_time = [ (period*x) for x in cpu_sequence]
     plt.scatter(cpu_time, data['y'])
     plt.ylabel('CPU Load (%)')
     plt.xlabel('CPU fraction Time [ms]')

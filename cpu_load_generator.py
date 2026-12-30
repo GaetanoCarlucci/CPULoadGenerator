@@ -14,16 +14,15 @@ import threading
 
 import psutil
 
-from utils.ClosedLoopActuator import ClosedLoopActuator, \
-    PlottingClosedLoopActuator
-from utils.Controller import ControllerThread
-from utils.Monitor import MonitorThread
+from utils.closed_loop_actuator import ClosedLoopActuator, PlottingClosedLoopActuator
+from utils.controller import ControllerThread
+from utils.monitor import MonitorThread
 
 
 def _available_cores():
     """Return list of available CPU core indices. Works on Linux, macOS, and Windows."""
     try:
-        p = psutil.Process(os.getpid())
+        p = psutil.Process()
         return list(p.cpu_affinity())
     except (AttributeError, psutil.AccessDenied):
         return list(range(psutil.cpu_count()))
@@ -32,7 +31,7 @@ def _available_cores():
 def _set_cpu_affinity(core_id):
     """Pin process to a CPU core if the platform supports it (Linux, Windows). No-op on macOS."""
     try:
-        process = psutil.Process(os.getpid())
+        process = psutil.Process()
         process.cpu_affinity([core_id])
     except (AttributeError, psutil.AccessDenied):
         pass
@@ -43,7 +42,7 @@ class ShutdownException(Exception):
 
 
 def _sig_handler(*_args):
-    # One-shot: a second signal must not interrupt the cleanup
+    """Raise ShutdownException once: a second signal must not interrupt the cleanup."""
     _set_signal_handlers(signal.SIG_IGN)
     raise ShutdownException()
 
@@ -74,13 +73,8 @@ def load_core(target_core, target_load,
     control = ControllerThread(sampling_interval)
     control.set_cpu_target(target_load)
 
-    # polymorphism for plotting
-    if plot:
-        actuator = PlottingClosedLoopActuator(control, monitor,
-                                              duration_seconds, target_core)
-    else:
-        actuator = ClosedLoopActuator(control, monitor,
-                                      duration_seconds, target_core)
+    actuator_class = PlottingClosedLoopActuator if plot else ClosedLoopActuator
+    actuator = actuator_class(control, monitor, duration_seconds, target_core)
 
     try:
         _set_signal_handlers(_sig_handler)
